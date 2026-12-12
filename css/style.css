@@ -2456,3 +2456,101 @@ body.role-officer .admin-only-visible {
   display: none !important;
 }
 
+/* ==========================================================================
+   コンビニ収納CSV出力 UI スタイル
+   ========================================================================== */
+.fee-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color);
+}
+
+.btn-convenience-csv {
+  font-size: 0.86rem;
+  font-weight: 700;
+  padding: 7px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.conv-target-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 480px) {
+  .conv-target-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+.conv-target-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.conv-target-card:hover {
+  border-color: var(--primary);
+  background: #f8fafc;
+}
+
+.conv-target-card:has(input:checked) {
+  border-color: var(--primary);
+  background: #eff6ff;
+}
+
+.conv-target-card input[type="radio"] {
+  margin-top: 3px;
+  accent-color: var(--primary);
+}
+
+.conv-target-title {
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--text-color);
+}
+
+.conv-target-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.conv-summary-box {
+  background: #f8fafc;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.conv-summary-box.has-warning {
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
+.conv-spec-note {
+  background: #f1f5f9;
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+

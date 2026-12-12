@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icons/icon-192.svg">
   <link rel="apple-touch-icon" href="icons/icon-192.svg">
-  <link rel="stylesheet" href="css/style.css?v=20261009_4">
+  <link rel="stylesheet" href="css/style.css?v=20261212_1">
 </head>
 <body>
 
@@ -223,6 +223,12 @@
         <div class="fee-progress-stats">
           <span id="fee-progress-text">納入率: 0%</span>
           <span id="fee-counts-text">納入済: 0 / 0 世帯</span>
+        </div>
+
+        <div class="fee-actions-row">
+          <button type="button" class="btn-secondary btn-convenience-csv" id="btn-open-convenience-csv">
+            🏪 コンビニ収納CSV出力
+          </button>
         </div>
       </div>
 
@@ -492,6 +498,55 @@
           </button>
           <button type="button" class="btn-primary" id="btn-save-circulation-config" style="margin-left: auto;">
             💾 回覧配布設定を保存
+          </button>
+        </div>
+      </div>
+
+      <!-- コンビニ収納CSV出力設定 -->
+      <div class="settings-section" id="section-convenience-settings">
+        <div class="settings-section-title">🏪 コンビニ収納CSV出力設定</div>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 14px;">
+          会費タブから出力するコンビニ収納用CSV（全46項目・ヘッダーなし・Shift-JIS）の初期値および固定値を設定します。スプレッドシート連携時は自動保存・同期されます。
+        </p>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="conv-cfg-amount">請求金額（円） <span style="color: var(--danger);">*必須</span></label>
+            <input type="number" min="0" step="1" id="conv-cfg-amount" class="form-input" placeholder="例: 3000">
+            <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 3px;">8列目「請求金額」と46列目「金額」に同じ値を出力します。</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="conv-cfg-due-date">支払期限 <span style="color: var(--danger);">*必須</span></label>
+            <input type="date" id="conv-cfg-due-date" class="form-input">
+            <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 3px;">9列目「支払期限」に <code>YYYYMMDD</code> 形式で出力します。</div>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="conv-cfg-billing-type">請求種別（固定値） <span style="color: var(--danger);">*必須</span></label>
+            <input type="text" id="conv-cfg-billing-type" class="form-input" placeholder="例: 1">
+            <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 3px;">17列目「請求種別」に出力されます。</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="conv-cfg-payeasy-option">ペイジーオプション（固定値） <span style="color: var(--danger);">*必須</span></label>
+            <input type="text" id="conv-cfg-payeasy-option" class="form-input" placeholder="例: 0">
+            <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 3px;">19列目「ペイジーオプション」に出力されます。</div>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label class="form-label" for="conv-cfg-receipt-note">領収書但し書き（固定値・任意）</label>
+          <input type="text" id="conv-cfg-receipt-note" class="form-input" placeholder="例: 令和8年度 自治会費として">
+          <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 3px;">30列目「領収書但し書き」に出力されます。</div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; align-items: center;">
+          <span style="font-size: 0.78rem; color: var(--text-muted);">※請求金額・支払期限はCSV出力時の画面でも一時変更できます。</span>
+          <button type="button" class="btn-primary" id="btn-save-convenience-config" style="margin-left: auto;">
+            💾 コンビニ収納設定を保存
           </button>
         </div>
       </div>
@@ -967,12 +1022,77 @@
     </div>
   </div>
 
+  <!-- =========================================================================
+       モーダル: コンビニ収納用CSV出力
+       ========================================================================= -->
+  <div class="modal-backdrop" id="modal-convenience-csv">
+    <div class="modal-dialog" style="max-width: 560px;">
+      <div class="modal-header">
+        <div class="modal-title">🏪 コンビニ収納用CSV出力</div>
+        <button type="button" class="btn-modal-close" id="btn-close-convenience-csv-modal">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">出力対象の選択 <span style="color: var(--danger);">*</span></label>
+          <div class="conv-target-options">
+            <label class="conv-target-card">
+              <input type="radio" name="conv-export-target" value="all_active" checked>
+              <div>
+                <div class="conv-target-title">全現役会員</div>
+                <div class="conv-target-sub" id="conv-count-all-active">対象: 0世帯</div>
+              </div>
+            </label>
+            <label class="conv-target-card">
+              <input type="radio" name="conv-export-target" value="unpaid_only">
+              <div>
+                <div class="conv-target-title">未納のみ</div>
+                <div class="conv-target-sub" id="conv-count-unpaid-only">対象: 0世帯（免除除く）</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="conv-export-amount">請求金額（円） <span style="color: var(--danger);">*</span></label>
+            <input type="number" min="0" step="1" id="conv-export-amount" class="form-input" placeholder="例: 3000">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="conv-export-due-date">支払期限 <span style="color: var(--danger);">*</span></label>
+            <input type="date" id="conv-export-due-date" class="form-input">
+            <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 3px;" id="conv-export-due-date-preview">出力形式: 未指定</div>
+          </div>
+        </div>
+
+        <div class="conv-summary-box" id="conv-export-config-summary">
+          <!-- JSで固定設定サマリーを表示 -->
+        </div>
+
+        <div class="conv-spec-note">
+          <strong>出力フォーマット仕様:</strong><br>
+          ・形式: 全46項目 / ヘッダー行なし / Shift-JIS（CRLF）<br>
+          ・顧客番号＝会員ID / 顧客名（全角）＝氏名 / 送付先名称2＝班名 / 送付先名称3＝氏名<br>
+          ・請求金額（8列目）および金額（46列目）に同一金額を出力（38・42列目は空欄）
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+        <button type="button" class="btn-secondary" id="btn-goto-convenience-settings" style="display: none;">
+          ⚙️ システム管理で固定設定を編集
+        </button>
+        <div style="display: flex; gap: 8px; margin-left: auto;">
+          <button type="button" class="btn-secondary" id="btn-cancel-convenience-csv">キャンセル</button>
+          <button type="button" class="btn-primary" id="btn-download-convenience-csv">📥 CSVダウンロード</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- トースト通知コンテナ -->
   <div class="toast-container" id="toast-container"></div>
 
   <!-- スクリプト群 -->
-  <script src="js/data.js?v=20261009_4"></script>
-  <script src="js/api.js?v=20261009_4"></script>
-  <script src="js/app.js?v=20261009_4"></script>
+  <script src="js/data.js?v=20261212_1"></script>
+  <script src="js/api.js?v=20261212_1"></script>
+  <script src="js/app.js?v=20261212_1"></script>
 </body>
 </html>

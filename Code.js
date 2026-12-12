@@ -329,6 +329,13 @@ function fetchSettings(isInternal) {
           settings.circulationConfig = parsedCirc;
         }
       } catch (e) {}
+    } else if (key === 'convenienceConfig') {
+      try {
+        var parsedConv = JSON.parse(val);
+        if (parsedConv && typeof parsedConv === 'object') {
+          settings.convenienceConfig = parsedConv;
+        }
+      } catch (e) {}
     }
   }
   return settings;
@@ -397,7 +404,8 @@ function saveSettings(newSettings) {
     { key: 'communityName', val: newSettings.communityName ? String(newSettings.communityName).trim() : null, desc: '自治会・町内会名' },
     { key: 'passcode', val: newSettings.passcode !== undefined ? String(newSettings.passcode).trim() : null, desc: '役員用合言葉（閲覧・帳票印刷・集金用）' },
     { key: 'adminPasscode', val: newSettings.adminPasscode !== undefined ? String(newSettings.adminPasscode).trim() : null, desc: '管理者用合言葉（名簿編集・設定用）' },
-    { key: 'circulationConfig', val: newSettings.circulationConfig ? JSON.stringify(newSettings.circulationConfig) : null, desc: '班別回覧配布設定（通常部数・全世帯部数）' }
+    { key: 'circulationConfig', val: newSettings.circulationConfig ? JSON.stringify(newSettings.circulationConfig) : null, desc: '班別回覧配布設定（通常部数・全世帯部数）' },
+    { key: 'convenienceConfig', val: newSettings.convenienceConfig ? JSON.stringify(newSettings.convenienceConfig) : null, desc: 'コンビニ収納CSV出力設定（請求金額・支払期限・固定値）' }
   ];
 
   items.forEach(function(item) {
@@ -433,7 +441,8 @@ function doGet(e) {
           communityName: s.communityName || '緑が丘自治会',
           blocks: s.blocks || DEFAULT_BLOCKS_GAS,
           roles: s.roles || DEFAULT_ROLES_GAS,
-          circulationConfig: s.circulationConfig || {}
+          circulationConfig: s.circulationConfig || {},
+          convenienceConfig: s.convenienceConfig || {}
         }
       });
     }

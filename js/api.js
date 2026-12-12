@@ -12,6 +12,7 @@ const STORAGE_KEYS = {
   BLOCKS: 'community_roster_blocks',
   ROLES: 'community_roster_roles',
   CIRCULATION_CONFIG: 'community_roster_circulation_config',
+  CONVENIENCE_CONFIG: 'community_roster_convenience_config',
   PASSCODE: 'community_roster_passcode',
   AUTH_ROLE: 'community_roster_auth_role'
 };
@@ -148,6 +149,18 @@ const api = {
       saveCirculationConfig(config);
     } else {
       localStorage.setItem(STORAGE_KEYS.CIRCULATION_CONFIG, JSON.stringify(config || {}));
+    }
+  },
+
+  getLocalConvenienceConfig() {
+    return typeof getConvenienceConfig === 'function' ? getConvenienceConfig() : {};
+  },
+
+  setLocalConvenienceConfig(config) {
+    if (typeof saveConvenienceConfig === 'function') {
+      saveConvenienceConfig(config);
+    } else {
+      localStorage.setItem(STORAGE_KEYS.CONVENIENCE_CONFIG, JSON.stringify(config || {}));
     }
   },
 
@@ -334,6 +347,9 @@ const api = {
           }
           if (data.settings.circulationConfig && typeof data.settings.circulationConfig === 'object') {
             this.setLocalCirculationConfig(data.settings.circulationConfig);
+          }
+          if (data.settings.convenienceConfig && typeof data.settings.convenienceConfig === 'object') {
+            this.setLocalConvenienceConfig(data.settings.convenienceConfig);
           }
         }
         localStorage.setItem(STORAGE_KEYS.LAST_SYNC, formatCurrentDateTime());
@@ -584,6 +600,9 @@ const api = {
     }
     if (settingsData.circulationConfig) {
       this.setLocalCirculationConfig(settingsData.circulationConfig);
+    }
+    if (settingsData.convenienceConfig) {
+      this.setLocalConvenienceConfig(settingsData.convenienceConfig);
     }
 
     // 2. GASスプレッドシートへ同期

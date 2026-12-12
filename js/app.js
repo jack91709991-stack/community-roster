@@ -23,6 +23,7 @@ const state = {
   editingBlocks: null,
   editingRoles: null,
   circulationConfig: typeof getCirculationConfig === 'function' ? getCirculationConfig() : {},
+  convenienceConfig: typeof getConvenienceConfig === 'function' ? getConvenienceConfig() : {},
   activeMember: null,
   activeApp: null,
   isSheetSynced: false,
@@ -126,6 +127,10 @@ function applyBasicSettings(settings) {
       api.setLocalCirculationConfig(settings.circulationConfig);
       state.circulationConfig = settings.circulationConfig;
     }
+    if (settings.convenienceConfig && typeof settings.convenienceConfig === 'object') {
+      api.setLocalConvenienceConfig(settings.convenienceConfig);
+      state.convenienceConfig = settings.convenienceConfig;
+    }
     state.editingBlocks = null;
     state.editingRoles = null;
     populateBlockAndBanDropdowns();
@@ -134,6 +139,7 @@ function applyBasicSettings(settings) {
     renderBlockSettings();
     renderRoleSettings();
     renderCirculationSettings();
+    renderConvenienceSettings();
     console.log('[CommunityRoster] 基本設定を正常に反映しました');
   } catch (err) {
     console.error('[CommunityRoster] applyBasicSettings error:', err);
@@ -411,12 +417,18 @@ async function loadData() {
   } else {
     state.circulationConfig = api.getLocalCirculationConfig();
   }
+  if (result && result.settings && result.settings.convenienceConfig) {
+    state.convenienceConfig = result.settings.convenienceConfig;
+  } else {
+    state.convenienceConfig = api.getLocalConvenienceConfig();
+  }
   populateBlockAndBanDropdowns();
   populateRoleDropdowns();
   updateCommunityTitleDisplay();
   renderBlockSettings();
   renderRoleSettings();
   renderCirculationSettings();
+  renderConvenienceSettings();
 
   // 合言葉入力欄の反映（設定タブ）
   if (result && result.settings) {
@@ -502,6 +514,7 @@ function switchTab(targetTabId) {
     renderBlockSettings();
     renderRoleSettings();
     renderCirculationSettings();
+    renderConvenienceSettings();
   }
   if (targetTabId === 'tab-settings') {
     const inputGas = document.getElementById('setting-gas-url');
@@ -2860,6 +2873,52 @@ function initEventListeners() {
     });
   }
 
+  // コンビニ収納CSV設定: 保存
+  const btnSaveConv = document.getElementById('btn-save-convenience-config');
+  if (btnSaveConv) {
+    btnSaveConv.addEventListener('click', handleSaveConvenienceConfig);
+  }
+
+  // 会費タブ: コンビニ収納CSV出力モーダル
+  const btnOpenConvCsv = document.getElementById('btn-open-convenience-csv');
+  if (btnOpenConvCsv) {
+    btnOpenConvCsv.addEventListener('click', openConvenienceCsvModal);
+  }
+  const btnCloseConvCsv = document.getElementById('btn-close-convenience-csv-modal');
+  if (btnCloseConvCsv) {
+    btnCloseConvCsv.addEventListener('click', closeConvenienceCsvModal);
+  }
+  const btnCancelConvCsv = document.getElementById('btn-cancel-convenience-csv');
+  if (btnCancelConvCsv) {
+    btnCancelConvCsv.addEventListener('click', closeConvenienceCsvModal);
+  }
+  const modalConvCsv = document.getElementById('modal-convenience-csv');
+  if (modalConvCsv) {
+    modalConvCsv.addEventListener('click', (e) => {
+      if (e.target === modalConvCsv) closeConvenienceCsvModal();
+    });
+  }
+  const inputConvExportDueDate = document.getElementById('conv-export-due-date');
+  if (inputConvExportDueDate) {
+    inputConvExportDueDate.addEventListener('input', updateConvenienceDueDatePreview);
+    inputConvExportDueDate.addEventListener('change', updateConvenienceDueDatePreview);
+  }
+  const btnGotoConvSettings = document.getElementById('btn-goto-convenience-settings');
+  if (btnGotoConvSettings) {
+    btnGotoConvSettings.addEventListener('click', () => {
+      closeConvenienceCsvModal();
+      switchTab('tab-admin');
+      setTimeout(() => {
+        const sec = document.getElementById('section-convenience-settings');
+        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    });
+  }
+  const btnDownloadConvCsv = document.getElementById('btn-download-convenience-csv');
+  if (btnDownloadConvCsv) {
+    btnDownloadConvCsv.addEventListener('click', exportConvenienceCsv);
+  }
+
   // サンプルリセット
   document.getElementById('btn-reset-sample').addEventListener('click', () => {
     if (confirm('ローカルの名簿データを初期サンプルデータにリセットしますか？')) {
@@ -3701,5 +3760,327 @@ async function handleSavePasscodes() {
   } else {
     alert(`合言葉の保存に失敗しました: ${res?.error || '通信エラー'}`);
   }
+}
+
+// =============================================================================
+// コンビニ収納用CSV設定 & 出力機能（全46項目・ヘッダーなし・Shift-JIS）
+// =============================================================================
+
+// 支払期限文字列を input[type="date"] 用の YYYY-MM-DD に変換
+function normalizeConvenienceDueDateForInput(val) {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const digits = s.replace(/\D/g, '');
+  if (digits.length === 8) {
+    return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+  }
+  return normalizeDateToYmd(s);
+}
+
+// 支払期限文字列をCSV出力用の YYYYMMDD に変換
+function formatConvenienceDueDateForCsv(val) {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  const digits = s.replace(/\D/g, '');
+  if (digits.length === 8) return digits;
+  const ymd = normalizeDateToYmd(s);
+  return ymd ? ymd.replace(/-/g, '') : '';
+}
+
+// システム管理タブ: コンビニ収納CSV設定欄を描画
+function renderConvenienceSettings() {
+  const cfg = state.convenienceConfig || (typeof api !== 'undefined' && typeof api.getLocalConvenienceConfig === 'function' ? api.getLocalConvenienceConfig() : {}) || {};
+
+  const elAmount = document.getElementById('conv-cfg-amount');
+  const elDueDate = document.getElementById('conv-cfg-due-date');
+  const elBillingType = document.getElementById('conv-cfg-billing-type');
+  const elPayeasy = document.getElementById('conv-cfg-payeasy-option');
+  const elReceipt = document.getElementById('conv-cfg-receipt-note');
+
+  if (elAmount) elAmount.value = cfg.amount !== undefined && cfg.amount !== null ? String(cfg.amount) : '';
+  if (elDueDate) elDueDate.value = normalizeConvenienceDueDateForInput(cfg.dueDate);
+  if (elBillingType) elBillingType.value = cfg.billingType || '';
+  if (elPayeasy) elPayeasy.value = cfg.payeasyOption || '';
+  if (elReceipt) elReceipt.value = cfg.receiptNote || '';
+}
+
+// システム管理タブ: コンビニ収納CSV設定を保存
+async function handleSaveConvenienceConfig() {
+  if (!api.isAdmin()) {
+    alert('コンビニ収納CSV設定の変更には管理者権限が必要です。');
+    return;
+  }
+
+  const amount = (document.getElementById('conv-cfg-amount')?.value || '').trim();
+  const dueDateInput = (document.getElementById('conv-cfg-due-date')?.value || '').trim();
+  const billingType = (document.getElementById('conv-cfg-billing-type')?.value || '').trim();
+  const payeasyOption = (document.getElementById('conv-cfg-payeasy-option')?.value || '').trim();
+  const receiptNote = (document.getElementById('conv-cfg-receipt-note')?.value || '').trim();
+
+  if (amount !== '' && (!/^\d+$/.test(amount) || Number(amount) < 0)) {
+    alert('請求金額は0以上の半角数字で入力してください。');
+    return;
+  }
+
+  const newConfig = {
+    amount: amount,
+    dueDate: dueDateInput,
+    billingType: billingType,
+    payeasyOption: payeasyOption,
+    receiptNote: receiptNote
+  };
+
+  const btn = document.getElementById('btn-save-convenience-config');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '保存中...';
+  }
+
+  const res = await api.saveSettings({ convenienceConfig: newConfig }, (status, text) => {
+    updateSyncStatus(status, text);
+  });
+
+  state.convenienceConfig = newConfig;
+
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = '💾 コンビニ収納設定を保存';
+  }
+
+  playTone('success');
+  if (res && res.localOnly) {
+    showToast('コンビニ収納CSV設定を保存しました！', '💾');
+  } else if (res && res.success) {
+    showToast('コンビニ収納CSV設定を保存し、スプレッドシートと同期しました！', '☁️');
+  } else {
+    showToast('ローカルに保存しました（スプレッドシート同期はオフライン）', '💾');
+  }
+}
+
+// 会費タブ: コンビニ収納CSV出力モーダルを開く
+function openConvenienceCsvModal() {
+  const modal = document.getElementById('modal-convenience-csv');
+  if (!modal) return;
+
+  const cfg = state.convenienceConfig || api.getLocalConvenienceConfig() || {};
+  const activeMembers = (state.members || []).filter(m => isMemberActive(m));
+  const unpaidMembers = activeMembers.filter(m => m.fee_status !== '納入済' && m.fee_status !== '免除');
+
+  const elCountAll = document.getElementById('conv-count-all-active');
+  const elCountUnpaid = document.getElementById('conv-count-unpaid-only');
+  if (elCountAll) elCountAll.textContent = `対象: ${activeMembers.length}世帯`;
+  if (elCountUnpaid) elCountUnpaid.textContent = `対象: ${unpaidMembers.length}世帯（免除除く）`;
+
+  const elAmount = document.getElementById('conv-export-amount');
+  const elDueDate = document.getElementById('conv-export-due-date');
+  if (elAmount) elAmount.value = cfg.amount !== undefined && cfg.amount !== null ? String(cfg.amount) : '';
+  if (elDueDate) elDueDate.value = normalizeConvenienceDueDateForInput(cfg.dueDate);
+  updateConvenienceDueDatePreview();
+
+  const summaryBox = document.getElementById('conv-export-config-summary');
+  const missingFixed = [];
+  if (!String(cfg.billingType || '').trim()) missingFixed.push('請求種別');
+  if (!String(cfg.payeasyOption || '').trim()) missingFixed.push('ペイジーオプション');
+
+  if (summaryBox) {
+    summaryBox.classList.toggle('has-warning', missingFixed.length > 0);
+    const warningHtml = missingFixed.length > 0
+      ? `<div style="color: #b45309; font-weight: 700; margin-bottom: 6px;">⚠️ 必須の固定項目（${escapeHtml(missingFixed.join('・'))}）が未設定です。システム管理タブで設定してください。</div>`
+      : '';
+    summaryBox.innerHTML = `
+      ${warningHtml}
+      <div style="font-weight: 700; margin-bottom: 4px; color: var(--text-color);">現在の固定設定（システム管理）</div>
+      <div>・請求種別（17列目）: <strong>${escapeHtml(cfg.billingType || '未設定')}</strong></div>
+      <div>・ペイジーオプション（19列目）: <strong>${escapeHtml(cfg.payeasyOption || '未設定')}</strong></div>
+      <div>・領収書但し書き（30列目）: <strong>${escapeHtml(cfg.receiptNote || '（空欄）')}</strong></div>
+    `;
+  }
+
+  const btnGotoSettings = document.getElementById('btn-goto-convenience-settings');
+  if (btnGotoSettings) {
+    btnGotoSettings.style.display = api.isAdmin() ? 'inline-flex' : 'none';
+  }
+
+  modal.classList.add('open');
+}
+
+function closeConvenienceCsvModal() {
+  const modal = document.getElementById('modal-convenience-csv');
+  if (modal) modal.classList.remove('open');
+}
+
+function updateConvenienceDueDatePreview() {
+  const elDueDate = document.getElementById('conv-export-due-date');
+  const elPreview = document.getElementById('conv-export-due-date-preview');
+  if (!elDueDate || !elPreview) return;
+  const ymd = formatConvenienceDueDateForCsv(elDueDate.value);
+  elPreview.textContent = ymd ? `出力形式: ${ymd}` : '出力形式: 未指定';
+}
+
+// Shift-JIS エンコード用逆引きテーブル（初回のみ構築・オフライン対応）
+let _sjisEncodeTableCache = null;
+function getShiftJisEncodeTable() {
+  if (_sjisEncodeTableCache) return _sjisEncodeTableCache;
+  const table = new Map();
+  const decoder = new TextDecoder('shift-jis');
+
+  // ASCII (0x00 - 0x7F)
+  for (let b = 0x00; b <= 0x7f; b++) {
+    table.set(String.fromCharCode(b), [b]);
+  }
+  // 半角カナ (0xA1 - 0xDF)
+  for (let b = 0xa1; b <= 0xdf; b++) {
+    const ch = decoder.decode(new Uint8Array([b]));
+    if (ch && ch !== '\uFFFD' && !table.has(ch)) {
+      table.set(ch, [b]);
+    }
+  }
+  // 2バイト文字 (CP932 / Shift-JIS)
+  const leadRanges = [[0x81, 0x9f], [0xe0, 0xfc]];
+  const pair = new Uint8Array(2);
+  for (const [start, end] of leadRanges) {
+    for (let b1 = start; b1 <= end; b1++) {
+      pair[0] = b1;
+      for (let b2 = 0x40; b2 <= 0xfc; b2++) {
+        if (b2 === 0x7f) continue;
+        pair[1] = b2;
+        const ch = decoder.decode(pair);
+        if (ch && ch.length === 1 && ch !== '\uFFFD' && !table.has(ch)) {
+          table.set(ch, [b1, b2]);
+        }
+      }
+    }
+  }
+
+  // JIS揺らぎ文字（波ダッシュ・全角マイナス等）のフォールバック補完
+  if (!table.has('\u301C') && table.has('\uFF5E')) table.set('\u301C', table.get('\uFF5E')); // 〜 -> ～
+  if (!table.has('\u2212') && table.has('\uFF0D')) table.set('\u2212', table.get('\uFF0D')); // − -> －
+  if (!table.has('\u2014') && table.has('\u2015')) table.set('\u2014', table.get('\u2015')); // — -> ―
+
+  _sjisEncodeTableCache = table;
+  return table;
+}
+
+// 文字列を Shift-JIS の Uint8Array に変換
+function encodeStringToShiftJis(str) {
+  const table = getShiftJisEncodeTable();
+  const bytes = [];
+  for (const ch of String(str || '')) {
+    const mapped = table.get(ch);
+    if (mapped) {
+      for (let i = 0; i < mapped.length; i++) {
+        bytes.push(mapped[i]);
+      }
+    } else {
+      bytes.push(0x3f); // 変換不可文字は '?'
+    }
+  }
+  return new Uint8Array(bytes);
+}
+
+// コンビニ収納CSVセルのエスケープ（必要時のみダブルクォート囲み）
+function escapeConvenienceCsvCell(val) {
+  const s = String(val ?? '');
+  if (/[",\r\n]/.test(s)) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
+
+// コンビニ収納用CSV生成・ダウンロード
+function exportConvenienceCsv() {
+  const targetRadio = document.querySelector('input[name="conv-export-target"]:checked');
+  const targetMode = targetRadio ? targetRadio.value : 'all_active';
+
+  const amountStr = (document.getElementById('conv-export-amount')?.value || '').trim();
+  const dueDateRaw = (document.getElementById('conv-export-due-date')?.value || '').trim();
+  const dueDateYmd = formatConvenienceDueDateForCsv(dueDateRaw);
+
+  const cfg = state.convenienceConfig || api.getLocalConvenienceConfig() || {};
+  const billingType = String(cfg.billingType || '').trim();
+  const payeasyOption = String(cfg.payeasyOption || '').trim();
+  const receiptNote = String(cfg.receiptNote || '').trim();
+
+  // 必須チェック
+  if (!amountStr || !/^\d+$/.test(amountStr)) {
+    alert('請求金額を半角数字で入力してください。');
+    document.getElementById('conv-export-amount')?.focus();
+    return;
+  }
+  if (!dueDateYmd) {
+    alert('支払期限を選択してください。');
+    document.getElementById('conv-export-due-date')?.focus();
+    return;
+  }
+  if (!billingType || !payeasyOption) {
+    const missing = [];
+    if (!billingType) missing.push('請求種別');
+    if (!payeasyOption) missing.push('ペイジーオプション');
+    alert(`必須の固定項目（${missing.join('・')}）が未設定です。\n「システム管理」タブの「コンビニ収納CSV出力設定」で登録してから出力してください。`);
+    return;
+  }
+
+  // 対象会員抽出
+  let targetMembers = (state.members || []).filter(m => isMemberActive(m));
+  if (targetMode === 'unpaid_only') {
+    targetMembers = targetMembers.filter(m => m.fee_status !== '納入済' && m.fee_status !== '免除');
+  }
+
+  if (targetMembers.length === 0) {
+    alert('出力対象の会員が0件です。');
+    return;
+  }
+
+  // 班順（自然順）→ 会員ID順でソート
+  const sortedMembers = [...targetMembers].sort((a, b) => {
+    const banCmp = String(a.ban || '').localeCompare(String(b.ban || ''), 'ja', { numeric: true });
+    if (banCmp !== 0) return banCmp;
+    return String(a.id || '').localeCompare(String(b.id || ''), 'ja', { numeric: true });
+  });
+
+  // 全46項目（ヘッダー行なし）を構築
+  // 将来的に顧客番号の連番採番や出力履歴保持へ拡張しやすいよう行ビルダーを分離
+  const lines = sortedMembers.map(m => {
+    const row = new Array(46).fill('');
+    const customerNo = String(m.id || '').trim();
+    const customerName = String(m.name || '').trim();
+    const banName = String(m.ban || '').trim();
+
+    row[0]  = customerNo;    // 1列目: 顧客番号（名簿の会員ID）
+    row[1]  = customerName;  // 2列目: 顧客名（全角）
+    row[7]  = amountStr;     // 8列目: 請求金額
+    row[8]  = dueDateYmd;    // 9列目: 支払期限（YYYYMMDD）
+    row[12] = banName;       // 13列目: 送付先名称2（50文字）= 班名
+    row[14] = customerName;  // 15列目: 送付先名称3（50文字）= 会員氏名
+    row[16] = billingType;   // 17列目: 請求種別（固定値）
+    row[18] = payeasyOption; // 19列目: ペイジーオプション（固定値）
+    row[29] = receiptNote;   // 30列目: 領収書但し書き（固定値）
+    // 38列目(row[37]), 42列目(row[41]) は空欄
+    row[45] = amountStr;     // 46列目: 金額（請求金額と同値）
+
+    return row.map(escapeConvenienceCsvCell).join(',');
+  });
+
+  const csvText = lines.join('\r\n') + '\r\n';
+  const sjisBytes = encodeStringToShiftJis(csvText);
+  const blob = new Blob([sjisBytes], { type: 'text/csv;charset=shift_jis;' });
+
+  const todayStr = formatCurrentDate().replace(/-/g, '');
+  const targetLabel = targetMode === 'unpaid_only' ? '未納のみ' : '全現役会員';
+  const fileName = `コンビニ収納_${targetLabel}_${todayStr}.csv`;
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  closeConvenienceCsvModal();
+  playTone('success');
+  showToast(`コンビニ収納用CSV（${targetLabel}: ${sortedMembers.length}件 / Shift-JIS）を出力しました`, '🏪');
 }
 

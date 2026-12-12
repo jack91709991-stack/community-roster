@@ -77,6 +77,36 @@ function saveCirculationConfig(config) {
   localStorage.setItem('community_roster_circulation_config', JSON.stringify(config || {}));
 }
 
+// コンビニ収納CSV出力設定のデフォルト値
+const DEFAULT_CONVENIENCE_CONFIG = {
+  amount: '',
+  dueDate: '',
+  billingType: '',
+  payeasyOption: '',
+  receiptNote: ''
+};
+
+// コンビニ収納CSV出力設定の取得
+function getConvenienceConfig() {
+  const raw = localStorage.getItem('community_roster_convenience_config');
+  if (!raw) return { ...DEFAULT_CONVENIENCE_CONFIG };
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      return { ...DEFAULT_CONVENIENCE_CONFIG, ...parsed };
+    }
+  } catch (e) {
+    console.error('Failed to parse convenience config:', e);
+  }
+  return { ...DEFAULT_CONVENIENCE_CONFIG };
+}
+
+// コンビニ収納CSV出力設定の保存
+function saveConvenienceConfig(config) {
+  const merged = { ...DEFAULT_CONVENIENCE_CONFIG, ...(config || {}) };
+  localStorage.setItem('community_roster_convenience_config', JSON.stringify(merged));
+}
+
 // 指定の班が属するブロック名を取得
 function getBanBlockName(ban, config = getBlockConfig()) {
   if (!ban) return '';
