@@ -1910,9 +1910,13 @@ function generateFullRosterByBanReportHtml(fiscalYear, dateStr) {
       }
       const noteHtml = notesParts.join(' / ');
 
+      const banCellHtml = idx === 0
+        ? `<td class="cell-center cell-bold ban-vertical-cell" rowspan="${banMembers.length}"><span class="ban-vertical-text">${escapeHtml(banName)}</span></td>`
+        : '';
+
       return `
         <tr>
-          <td class="cell-center" style="white-space: nowrap;">${escapeHtml(banName)}</td>
+          ${banCellHtml}
           <td class="cell-center">${idx + 1}</td>
           <td class="cell-left">${escapeHtml(m.name || '')}</td>
           <td class="cell-left">${escapeHtml(m.address || '')}</td>
@@ -1934,13 +1938,13 @@ function generateFullRosterByBanReportHtml(fiscalYear, dateStr) {
         <table class="report-table report-table-roster-ban">
           <thead>
             <tr>
-              <th rowspan="2" style="width: 8%;">班名</th>
-              <th rowspan="2" style="width: 5%;">No</th>
+              <th rowspan="2" style="width: 4.5%;">班<br>名</th>
+              <th rowspan="2" style="width: 4.5%;">No</th>
               <th rowspan="2" style="width: 16%;">氏名</th>
               <th rowspan="2" style="width: 27%;">住所</th>
               <th rowspan="2" style="width: 15%;">電話番号</th>
               <th colspan="2" style="width: 11%;">回覧の方法</th>
-              <th rowspan="2" style="width: 18%;">付記</th>
+              <th rowspan="2" style="width: 22%;">付記</th>
             </tr>
             <tr>
               <th style="width: 5.5%;">紙</th>

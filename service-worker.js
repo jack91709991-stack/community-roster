@@ -1,4 +1,4 @@
-const CACHE_NAME = 'community-roster-v23';
+const CACHE_NAME = 'community-roster-v24';
 const ASSETS = [
   './',
   './index.html',

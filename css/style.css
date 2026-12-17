@@ -2105,6 +2105,22 @@ body {
   word-break: break-word;
 }
 
+.report-table.report-table-roster-ban td.ban-vertical-cell {
+  padding: 6px 2px;
+  vertical-align: middle;
+  text-align: center;
+}
+
+.report-table.report-table-roster-ban .ban-vertical-text {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0.15em;
+  font-size: 10.5pt;
+  font-weight: 700;
+  line-height: 1;
+}
+
 /* 班別 回覧配布設定テーブル */
 .circ-settings-table {
   width: 100%;
@@ -2420,6 +2436,14 @@ body {
     padding: 2.8px 3px !important;
     font-size: 8.6pt !important;
     line-height: 1.2 !important;
+  }
+
+  .report-table.report-table-roster-ban td.ban-vertical-cell {
+    padding: 4px 1px !important;
+  }
+
+  .report-table.report-table-roster-ban .ban-vertical-text {
+    font-size: 10pt !important;
   }
 
   .report-table.report-table-roster-ban tr.total-row td {
