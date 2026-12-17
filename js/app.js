@@ -1245,12 +1245,17 @@ function renderReportsTab() {
   const fiscalYear = yearInput ? yearInput.value.trim() : '令和8年度';
   const dateStr = dateInput ? dateInput.value.trim() : 'R8.9.20';
 
+  const isMultiPage = reportType === 'roster_full';
+  container.classList.toggle('multi-page-report', isMultiPage);
+
   if (reportType === 'block_ban_leaders') {
     container.innerHTML = generateBlockBanLeadersReportHtml(fiscalYear, dateStr);
   } else if (reportType === 'block_ban_circulation') {
     container.innerHTML = generateBlockBanCirculationReportHtml(fiscalYear, dateStr);
   } else if (reportType === 'block_ban_circulation_compact') {
     container.innerHTML = generateBlockBanCirculationCompactReportHtml(fiscalYear, dateStr);
+  } else if (reportType === 'roster_full') {
+    container.innerHTML = generateFullRosterByBanReportHtml(fiscalYear, dateStr);
   }
 }
 
@@ -1809,6 +1814,162 @@ function generateBlockBanCirculationCompactReportHtml(fiscalYear, dateStr) {
     </table>
     <div class="report-footer-note" style="max-width: 620px; margin: 6px auto 0 auto; text-align: center;">◎がブロック長になります。会員世帯数は現役会員のみを集計しています。</div>
   `;
+}
+
+/**
+ * 「市野谷自治会 班名簿（会員名簿全件一覧）」の班別ページHTMLを生成
+ * 印刷時は班ごとに1ページになるよう改ページ制御を行う
+ */
+function generateFullRosterByBanReportHtml(fiscalYear, dateStr) {
+  const blockConfig = typeof getBlockConfig === 'function' ? getBlockConfig() : [];
+  const members = state.members || [];
+
+  // 転出退会・退会を除外（現役・休会を対象）
+  const targetMembers = members.filter(m => {
+    const st = String(m.status || '').trim();
+    return st !== '転出退会' && st !== '退会';
+  });
+
+  // ブロック設定順に班リストを収集
+  const sortedBlocks = [...blockConfig].sort((a, b) => {
+    return (a.name || '').localeCompare(b.name || '', 'ja', { numeric: true });
+  });
+
+  const orderedBans = [];
+  sortedBlocks.forEach(block => {
+    const sortedBans = [...(block.bans || [])].sort((a, b) => {
+      return (a || '').localeCompare(b || '', 'ja', { numeric: true });
+    });
+    sortedBans.forEach(banName => {
+      const trimmed = String(banName || '').trim();
+      if (trimmed && !orderedBans.includes(trimmed)) {
+        orderedBans.push(trimmed);
+      }
+    });
+  });
+
+  // ブロック設定外の班に所属する会員がいれば末尾に追加
+  const extraBans = [];
+  targetMembers.forEach(m => {
+    const mBan = String(m.ban || '').trim();
+    if (!mBan) return;
+    const matched = orderedBans.some(b => isBanMatching(mBan, b));
+    if (!matched && !extraBans.includes(mBan)) {
+      extraBans.push(mBan);
+    }
+  });
+  extraBans.sort((a, b) => a.localeCompare(b, 'ja', { numeric: true }));
+  orderedBans.push(...extraBans);
+
+  const pagesHtml = [];
+
+  orderedBans.forEach(banName => {
+    const banMembers = targetMembers
+      .filter(m => isBanMatching(m.ban, banName))
+      .sort((a, b) => String(a.id || '').localeCompare(String(b.id || ''), 'ja', { numeric: true }));
+
+    // 所属会員が0件の班（欠番等）はページを出力しない
+    if (banMembers.length === 0) return;
+
+    let activeCount = 0;
+    let paperTotal = 0;
+    let lineTotal = 0;
+
+    const rowsHtml = banMembers.map((m, idx) => {
+      const st = String(m.status || '').trim();
+      const isSuspended = st === '休会';
+      const circ = String(m.circulation || '紙').trim();
+      const isLine = circ === 'LINE';
+
+      if (!isSuspended) {
+        activeCount++;
+        if (isLine) {
+          lineTotal++;
+        } else {
+          paperTotal++;
+        }
+      }
+
+      const paperMark = !isSuspended && !isLine ? '○' : '';
+      const lineMark = !isSuspended && isLine ? '○' : '';
+      const phoneStr = m.phone || m.phone2 || '';
+
+      // 付記（班長・役員・休会・備考）
+      const notesParts = [];
+      if (m.ban_leader === '班長') {
+        notesParts.push('班長');
+      }
+      if (m.role && m.role !== '一般会員' && m.role !== 'なし') {
+        notesParts.push(escapeHtml(m.role));
+      }
+      if (isSuspended) {
+        notesParts.push('<span class="report-suspended-note">休会中</span>');
+      }
+      if (m.notes && String(m.notes).trim() !== '') {
+        notesParts.push(escapeHtml(String(m.notes).trim()));
+      }
+      const noteHtml = notesParts.join(' / ');
+
+      return `
+        <tr>
+          <td class="cell-center" style="white-space: nowrap;">${escapeHtml(banName)}</td>
+          <td class="cell-center">${idx + 1}</td>
+          <td class="cell-left">${escapeHtml(m.name || '')}</td>
+          <td class="cell-left">${escapeHtml(m.address || '')}</td>
+          <td class="cell-left" style="white-space: nowrap;">${escapeHtml(phoneStr)}</td>
+          <td class="cell-center">${paperMark}</td>
+          <td class="cell-center">${lineMark}</td>
+          <td class="cell-left">${noteHtml}</td>
+        </tr>
+      `;
+    }).join('');
+
+    pagesHtml.push(`
+      <div class="report-ban-page">
+        <div class="report-header-top">
+          <div class="report-caution">※取り扱い注意</div>
+          <div class="report-date">${escapeHtml(dateStr)}時点</div>
+        </div>
+        <div class="report-title-main">市野谷自治会　班名簿</div>
+        <table class="report-table report-table-roster-ban">
+          <thead>
+            <tr>
+              <th rowspan="2" style="width: 8%;">班名</th>
+              <th rowspan="2" style="width: 5%;">No</th>
+              <th rowspan="2" style="width: 16%;">氏名</th>
+              <th rowspan="2" style="width: 27%;">住所</th>
+              <th rowspan="2" style="width: 15%;">電話番号</th>
+              <th colspan="2" style="width: 11%;">回覧の方法</th>
+              <th rowspan="2" style="width: 18%;">付記</th>
+            </tr>
+            <tr>
+              <th style="width: 5.5%;">紙</th>
+              <th style="width: 5.5%;">LINE</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+            <tr class="total-row">
+              <td colspan="5" class="cell-center">${escapeHtml(banName)} 合計（現役 ${activeCount}世帯 / 全 ${banMembers.length}件）</td>
+              <td class="cell-center">${paperTotal}</td>
+              <td class="cell-center">${lineTotal}</td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    `);
+  });
+
+  if (pagesHtml.length === 0) {
+    return `
+      <div style="text-align: center; padding: 40px; color: #64748b;">
+        表示対象の会員データがありません。
+      </div>
+    `;
+  }
+
+  return pagesHtml.join('');
 }
 
 // =============================================================================
@@ -2629,8 +2790,25 @@ function initEventListeners() {
     const container = document.getElementById('report-paper-container');
     if (!container) return;
     container.style.zoom = '';
-    // A4縦の安全な最大高さ（マージン考慮、約1010px）
     const maxAllowedHeight = 1010;
+
+    // 複数ページ帳票（班名簿など）の場合は班ページ単位で1ページ収束
+    if (container.classList.contains('multi-page-report')) {
+      document.body.classList.add('printing-multi-page-report');
+      container.querySelectorAll('.report-ban-page').forEach(page => {
+        page.style.zoom = '';
+        const h = page.scrollHeight;
+        if (h > maxAllowedHeight) {
+          const scale = Math.floor((maxAllowedHeight / h) * 100) / 100;
+          if (scale < 1 && scale >= 0.5) {
+            page.style.zoom = scale;
+          }
+        }
+      });
+      return;
+    }
+
+    document.body.classList.remove('printing-multi-page-report');
     const currentHeight = container.scrollHeight;
     if (currentHeight > maxAllowedHeight) {
       const scale = Math.floor((maxAllowedHeight / currentHeight) * 100) / 100;
@@ -2644,7 +2822,11 @@ function initEventListeners() {
     const container = document.getElementById('report-paper-container');
     if (container) {
       container.style.zoom = '';
+      container.querySelectorAll('.report-ban-page').forEach(page => {
+        page.style.zoom = '';
+      });
     }
+    document.body.classList.remove('printing-multi-page-report');
   }
 
   // 帳票印刷タブ: 印刷ボタン（A4縦帳票）
