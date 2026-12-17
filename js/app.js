@@ -11,6 +11,7 @@ const state = {
   desktopViewMode: 'table', // 'table' or 'cards'
   appFilter: 'pending', // 'pending' or 'all'
   searchKeyword: '',
+  memberSortOrder: 'ban_id', // 'ban_id' (班、会員ID順) or 'id' (会員ID順)
   filters: {
     block: 'all',
     ban: 'all',
@@ -532,7 +533,7 @@ function getFilteredMembers() {
   const { block, ban, role, ban_leader, fee, circulation, status } = state.filters;
   const blockConfig = getBlockConfig();
 
-  return state.members.filter(m => {
+  const filtered = state.members.filter(m => {
     // 検索語句マッチ
     if (q) {
       const matchName = normalizeSearchText(m.name).includes(q);
@@ -575,6 +576,22 @@ function getFilteredMembers() {
     if (status !== 'all' && m.status !== status) return false;
 
     return true;
+  });
+
+  // ソート順の適用（初期値: 班、会員ID順）
+  const sortOrder = state.memberSortOrder || 'ban_id';
+  return filtered.sort((a, b) => {
+    if (sortOrder === 'ban_id') {
+      const banA = String(a.ban || '').trim();
+      const banB = String(b.ban || '').trim();
+      if (banA !== banB) {
+        if (!banA) return 1;
+        if (!banB) return -1;
+        const banCmp = banA.localeCompare(banB, 'ja', { numeric: true });
+        if (banCmp !== 0) return banCmp;
+      }
+    }
+    return String(a.id || '').localeCompare(String(b.id || ''), 'ja', { numeric: true });
   });
 }
 
@@ -2632,6 +2649,16 @@ function initEventListeners() {
       renderMembersList();
     });
   });
+
+  // 並び順セレクトボックス
+  const memberSortSelect = document.getElementById('member-sort-select');
+  if (memberSortSelect) {
+    memberSortSelect.value = state.memberSortOrder || 'ban_id';
+    memberSortSelect.addEventListener('change', () => {
+      state.memberSortOrder = memberSortSelect.value || 'ban_id';
+      renderMembersList();
+    });
+  }
 
   // 絞り込みトグルボタン（＋ / －）
   const btnToggleFilters = document.getElementById('btn-toggle-filters');

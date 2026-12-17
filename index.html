@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icons/icon-192.svg">
   <link rel="apple-touch-icon" href="icons/icon-192.svg">
-  <link rel="stylesheet" href="css/style.css?v=20261217_4">
+  <link rel="stylesheet" href="css/style.css?v=20261217_5">
 </head>
 <body>
 
@@ -137,7 +137,16 @@
         <!-- フィルターサマリー・該当件数表示行 -->
         <div class="filter-meta-row">
           <div class="active-filters-summary" id="active-filters-summary"></div>
-          <span class="filter-count-label" id="member-count-label">該当: 0件</span>
+          <div style="display: flex; align-items: center; gap: 10px; margin-left: auto; flex-wrap: wrap;">
+            <label for="member-sort-select" style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.82rem; color: var(--text-muted); font-weight: 600;">
+              <span>並び順:</span>
+              <select id="member-sort-select" class="filter-select" style="padding: 4px 8px; font-size: 0.82rem; min-height: auto;">
+                <option value="ban_id" selected>班、会員ID順</option>
+                <option value="id">会員ID順</option>
+              </select>
+            </label>
+            <span class="filter-count-label" id="member-count-label">該当: 0件</span>
+          </div>
         </div>
       </div>
 
@@ -1091,8 +1100,8 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- スクリプト群 -->
-  <script src="js/data.js?v=20261217_4"></script>
-  <script src="js/api.js?v=20261217_4"></script>
-  <script src="js/app.js?v=20261217_4"></script>
+  <script src="js/data.js?v=20261217_5"></script>
+  <script src="js/api.js?v=20261217_5"></script>
+  <script src="js/app.js?v=20261217_5"></script>
 </body>
 </html>
