@@ -3902,12 +3902,12 @@ function openConvenienceCsvModal() {
     btnGotoSettings.style.display = api.isAdmin() ? 'inline-flex' : 'none';
   }
 
-  modal.classList.add('open');
+  modal.classList.add('active');
 }
 
 function closeConvenienceCsvModal() {
   const modal = document.getElementById('modal-convenience-csv');
-  if (modal) modal.classList.remove('open');
+  if (modal) modal.classList.remove('active');
 }
 
 function updateConvenienceDueDatePreview() {
