@@ -2121,6 +2121,12 @@ body {
   line-height: 1;
 }
 
+.report-table.report-table-roster-ban .ban-vertical-hyphen {
+  text-orientation: mixed;
+  text-orientation: sideways;
+  letter-spacing: 0;
+}
+
 /* 班別 回覧配布設定テーブル */
 .circ-settings-table {
   width: 100%;

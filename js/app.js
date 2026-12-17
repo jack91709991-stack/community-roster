@@ -1910,8 +1910,9 @@ function generateFullRosterByBanReportHtml(fiscalYear, dateStr) {
       }
       const noteHtml = notesParts.join(' / ');
 
+      const banVerticalHtml = escapeHtml(banName).replace(/[-－−‐‑–—ー]/g, '<span class="ban-vertical-hyphen">-</span>');
       const banCellHtml = idx === 0
-        ? `<td class="cell-center cell-bold ban-vertical-cell" rowspan="${banMembers.length}"><span class="ban-vertical-text">${escapeHtml(banName)}</span></td>`
+        ? `<td class="cell-center cell-bold ban-vertical-cell" rowspan="${banMembers.length}"><span class="ban-vertical-text">${banVerticalHtml}</span></td>`
         : '';
 
       return `
